@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>FG Stock Manager</title>
+
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+
+:root{
+  --bg:#f0efe8;
+  --white:#ffffff;
+  --blue:#185fa5;
+  --blue-light:#e6f1fb;
+  --blue-mid:#b7d5f4;
+  --green:#3b6d11;
+  --green-light:#eaf3de;
+  --orange:#854f0b;
+  --orange-light:#faeeda;
+  --border:#e2e1da;
+  --text:#111;
+  --muted:#888;
+  --row-alt:#fafaf7;
+  --row-hover:#f0f4fa;
+  --header-bg:#f8f7f2;
+  --card-shadow:0 2px 12px rgba(0,0,0,.07);
+  --radius:12px;
+  --radius-sm:8px;
+}
+
+html{font-size:14px;scroll-behavior:smooth;}
+
+body{
+  font-family:'DM Sans',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+}
+
+.app{
+  max-width:480px;
+  margin:0 auto;
+  background:var(--white);
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  padding-bottom:env(safe-area-inset-bottom, 20px);
+}
+
+.header{
+  position:sticky;
+  top:0;
+  z-index:60;
+  background:var(--white);
+  border-bottom:1px solid var(--border);
+  padding:12px 16px;
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+
+.header-icon{
+  width:40px;height:40px;
+  border-radius:10px;
+  background:var(--blue);
+  display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;
+}
+.header-icon svg{stroke:#fff;width:22px;height:22px;}
+.header-title{font-weight:700;font-size:16px;line-height:1.2;}
+.header-sub{font-size:11px;color:var(--muted);margin-top:2px;}
+
+.header-refresh{
+  margin-left:auto;
+  width:36px;height:36px;
+  border-radius:8px;
+  border:1px solid var(--border);
+  background:var(--bg);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;
+  transition:background .15s;
+}
+.header-refresh:active{background:#e2e1da;}
+.header-refresh svg{width:16px;height:16px;stroke:var(--muted);}
+
+.filter-section{padding:14px 16px 0;}
+.filter-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.filter-label{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;}
+
+.clear-btn{
+  display:flex;align-items:center;gap:5px;
+  font-size:11px;font-weight:600;color:#c0392b;
+  background:#fdf0ef;border:1px solid #f5c6c3;border-radius:20px;
+  padding:4px 10px;cursor:pointer;font-family:'DM Sans',sans-serif;
+  transition:background .15s,transform .1s;
+}
+.clear-btn:active{background:#f5c6c3;transform:scale(.97);}
+.clear-btn svg{width:12px;height:12px;stroke:#c0392b;}
+.clear-btn.hidden{opacity:0;pointer-events:none;}
+
+.filter-field-label{font-size:10px;color:var(--muted);font-weight:600;margin-bottom:5px;}
+
+input,select{
+  width:100%;border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:10px 12px;font-size:13px;background:var(--white);outline:none;
+  font-family:'DM Sans',sans-serif;color:var(--text);appearance:none;-webkit-appearance:none;
+  transition:border-color .15s,box-shadow .15s;
+}
+input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(24,95,165,.1);}
+
+.sku-wrap{position:relative;}
+.sku-dropdown{
+  position:absolute;top:calc(100% + 4px);left:0;right:0;
+  background:var(--white);border:1px solid var(--border);border-radius:var(--radius-sm);
+  z-index:200;box-shadow:0 10px 30px rgba(0,0,0,.12);max-height:220px;overflow-y:auto;
+}
+.sku-option{padding:11px 13px;border-bottom:.5px solid #f0f0ea;cursor:pointer;font-size:13px;transition:background .1s;}
+.sku-option:last-child{border-bottom:none;}
+.sku-option:active{background:var(--blue-light);}
+mark{background:#f6d64a;border-radius:2px;padding:0 2px;}
+
+.table-section{padding:14px 16px 28px;flex:1;}
+.table-outer-label{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+.table-outer-label-text{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;}
+.table-row-count{font-size:11px;font-weight:600;color:var(--blue);background:var(--blue-light);border-radius:20px;padding:3px 10px;font-family:'DM Mono',monospace;}
+
+.table-container{
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  overflow:hidden;
+  background:var(--white);
+  box-shadow:var(--card-shadow);
+}
+
+.top-scroll-bar{
+  overflow-x:auto;
+  overflow-y:hidden;
+  height:18px;
+  background:var(--header-bg);
+  border-bottom:1px solid var(--border);
+  scrollbar-width:auto;
+  scrollbar-color:#a0a098 #deded6;
+  cursor:ew-resize;
+  position:relative;
+}
+.top-scroll-bar::-webkit-scrollbar{height:10px;}
+.top-scroll-bar::-webkit-scrollbar-thumb{background:#a0a098;border-radius:10px;border:2px solid #deded6;}
+.top-scroll-bar::-webkit-scrollbar-track{background:#deded6;}
+.top-scroll-inner{height:1px;display:block;}
+
+.table-wrap{
+  overflow-x:auto;
+  overflow-y:auto;
+  max-height:65vh;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+  scrollbar-color:#c5c4bc var(--bg);
+}
+.table-wrap::-webkit-scrollbar{height:7px;width:6px;}
+.table-wrap::-webkit-scrollbar-thumb{background:#c5c4bc;border-radius:10px;}
+.table-wrap::-webkit-scrollbar-track{background:var(--row-alt);}
+
+.data-table{border-collapse:collapse;width:max-content;table-layout:auto;}
+
+.data-table thead th{
+  position:sticky;top:0;background:var(--header-bg);z-index:4;
+  font-size:9px;text-transform:uppercase;letter-spacing:.5px;color:#777;
+  padding:10px 10px;border-bottom:1px solid var(--border);text-align:left;
+  white-space:nowrap;font-weight:700;
+}
+.data-table td{padding:10px 10px;border-bottom:.5px solid #f0efe9;font-size:12px;white-space:nowrap;}
+.data-table tbody tr:nth-child(even) td{background:var(--row-alt);}
+.data-table tbody tr:last-child td{border-bottom:none;}
+.data-table tbody tr:active td{background:var(--row-hover);}
+
+.data-table th:first-child{position:sticky;left:0;z-index:10;background:var(--header-bg);box-shadow:2px 0 6px rgba(0,0,0,.06);}
+.data-table td:first-child{position:sticky;left:0;z-index:3;background:var(--white);box-shadow:2px 0 6px rgba(0,0,0,.05);}
+.data-table tbody tr:nth-child(even) td:first-child{background:var(--row-alt);}
+.data-table tbody tr:active td:first-child{background:var(--row-hover);}
+
+.col-sku{min-width:130px;max-width:190px;white-space:normal!important;word-break:break-word;line-height:1.5;}
+.col-c  {width:70px;min-width:70px;}
+.col-stock{width:95px;min-width:95px;}
+.col-link{width:58px;min-width:58px;text-align:center!important;}
+
+.stock-badge{display:inline-flex;align-items:center;font-family:'DM Mono',monospace;font-size:12px;padding:3px 8px;border-radius:6px;font-weight:500;}
+.stock-badge.blue{background:var(--blue-light);color:var(--blue);}
+.stock-badge.green{background:var(--green-light);color:var(--green);}
+.stock-badge.orange{background:var(--orange-light);color:var(--orange);}
+.stock-badge.empty{color:#bbb;}
+
+.link-btn{width:30px;height:30px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;background:var(--blue-light);color:var(--blue);text-decoration:none;border:.5px solid var(--blue-mid);transition:background .15s;}
+.link-btn:active{background:var(--blue-mid);}
+.link-btn svg{width:14px;height:14px;stroke:var(--blue);}
+
+.empty-state{padding:40px 20px;text-align:center;color:var(--muted);font-size:13px;}
+.empty-state svg{width:36px;height:36px;stroke:#ccc;margin-bottom:10px;}
+
+.loading{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:14px;}
+.spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading-text{font-size:13px;color:var(--muted);}
+
+@media (hover:hover){
+  .sku-option:hover{background:#f0f4fa;}
+  .clear-btn:hover{background:#f5c6c3;}
+  .link-btn:hover{background:var(--blue-mid);}
+  .header-refresh:hover{background:#e2e1da;}
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const {useState,useEffect,useMemo,useRef,useCallback} = React;
+
+const SHEET_ID = "1rm-AAhWFig68yyoSWfEmymtGL3UH1n6J9Cza9OJIEAg";
+const GID = "1105757494";
+const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
+
+const COLS = {A:0,C:2,G:6,H:7,I:8,J:9,L:11};
+
+const EMPTY_FILTERS = {A:""};
+
+const Icon = {
+  Table:()=><svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>,
+  Refresh:()=><svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>,
+  X:()=><svg viewBox="0 0 24 24" fill="none" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
+  Link:()=><svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>,
+  Empty:()=><svg viewBox="0 0 24 24" fill="none" strokeWidth="1.5" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>,
+};
+
+function LinkBtn({url}){
+  if(!url||url.trim()===""||url.trim()==="-") return <span style={{color:"#ddd"}}>—</span>;
+  return(<a href={url} target="_blank" rel="noopener noreferrer" className="link-btn"><Icon.Link/></a>);
+}
+
+function StockBadge({val,color}){
+  if(!val||val==="—") return <span className="stock-badge empty">—</span>;
+  return <span className={`stock-badge ${color}`}>{val}</span>;
+}
+
+/* ── Touch Y tracker stored outside React to avoid stale closure ── */
+let touchStartY = 0;
+
+function App(){
+  const [rawData,setRawData]     = useState([]);
+  const [headers,setHeaders]     = useState([]);
+  const [loading,setLoading]     = useState(true);
+  const [filters,setFilters]     = useState(EMPTY_FILTERS);
+  const [skuSearch,setSkuSearch] = useState("");
+  const [skuOpen,setSkuOpen]     = useState(false);
+
+  const skuRef       = useRef(null);
+  const topScrollRef = useRef(null);
+  const tableWrapRef = useRef(null);
+  const tableElRef   = useRef(null);
+  const syncingRef   = useRef(false);
+  const roRef        = useRef(null);
+
+  const syncWidth = useCallback(() => {
+    const tbl = tableElRef.current;
+    const top = topScrollRef.current;
+    if (!tbl || !top) return;
+    const inner = top.querySelector(".top-scroll-inner");
+    if (inner) inner.style.width = tbl.scrollWidth + "px";
+  }, []);
+
+  useEffect(() => {
+    if (!tableElRef.current) return;
+    roRef.current = new ResizeObserver(() => { syncWidth(); });
+    roRef.current.observe(tableElRef.current);
+    syncWidth();
+    return () => { roRef.current && roRef.current.disconnect(); };
+  }, [syncWidth, loading]);
+
+  useEffect(() => {
+    const top   = topScrollRef.current;
+    const table = tableWrapRef.current;
+    if (!top || !table) return;
+    const onTop = () => {
+      if (syncingRef.current) return;
+      syncingRef.current = true;
+      table.scrollLeft = top.scrollLeft;
+      requestAnimationFrame(() => { syncingRef.current = false; });
+    };
+    const onTable = () => {
+      if (syncingRef.current) return;
+      syncingRef.current = true;
+      top.scrollLeft = table.scrollLeft;
+      requestAnimationFrame(() => { syncingRef.current = false; });
+    };
+    top.addEventListener("scroll", onTop, {passive:true});
+    table.addEventListener("scroll", onTable, {passive:true});
+    return () => {
+      top.removeEventListener("scroll", onTop);
+      table.removeEventListener("scroll", onTable);
+    };
+  }, [loading]);
+
+  const syncWidthDelayed = useCallback(() => {
+    setTimeout(syncWidth, 80);
+  }, [syncWidth]);
+
+  const load = useCallback(() => {
+    setLoading(true);
+    Papa.parse(CSV_URL, {
+      download:true,
+      skipEmptyLines:true,
+      complete:({data}) => {
+        setHeaders(data[0]);
+        setRawData(data.slice(1));
+        setLoading(false);
+      }
+    });
+  }, []);
+
+  useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    const close = e => {
+      if (skuRef.current && !skuRef.current.contains(e.target)) setSkuOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("touchstart", close, {passive:true});
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("touchstart", close);
+    };
+  }, []);
+
+  const uniqueVals = col => {
+    const ci = COLS[col];
+    return [...new Set(rawData.map(r => (r[ci]||"").trim()).filter(Boolean))].sort();
+  };
+
+  const allSkuVals = uniqueVals("A");
+  const skuOptions = skuSearch.trim()
+    ? allSkuVals.filter(v => v.toLowerCase().includes(skuSearch.toLowerCase()))
+    : allSkuVals;
+
+  const selectSku = val => {
+    setFilters(f => ({...f, A:val}));
+    setSkuSearch(val);
+    setSkuOpen(false);
+  };
+
+  const highlight = (text, query) => {
+    if (!query) return text;
+    const idx = text.toLowerCase().indexOf(query.toLowerCase());
+    if (idx === -1) return text;
+    return <>{text.slice(0,idx)}<mark>{text.slice(idx,idx+query.length)}</mark>{text.slice(idx+query.length)}</>;
+  };
+
+  const filtered = useMemo(() => rawData.filter(row => (
+    (!filters.A || (row[COLS.A]||"").trim() === filters.A)
+  )), [rawData, filters]);
+
+  useEffect(() => { syncWidthDelayed(); }, [filtered, syncWidthDelayed]);
+
+  const hasFilter = Object.values(filters).some(v => v !== "");
+
+  const clearFilters = () => {
+    setFilters(EMPTY_FILTERS);
+    setSkuSearch("");
+    setSkuOpen(false);
+  };
+
+  const labels = {
+    A: headers[COLS.A] || "SKU Code",
+    C: headers[COLS.C] || "Plot No",
+    G: "136 FG Stock",
+    H: "Link 136",
+    I: "182 FG Stock",
+    J: "Link 182",
+    L: "C. Stock",
+  };
+
+  if (loading) {
+    return(
+      <div className="app">
+        <div className="loading">
+          <div className="spinner"></div>
+          <div className="loading-text">Data load ho raha hai…</div>
+        </div>
+      </div>
+    );
+  }
+
+  return(
+    <div className="app">
+
+      {/* Header */}
+      <div className="header">
+        <div className="header-icon"><Icon.Table/></div>
+        <div>
+          <div className="header-title">FG Stock Manager</div>
+          <div className="header-sub">Finished Goods · Live Data</div>
+        </div>
+        <button className="header-refresh" onClick={load} title="Refresh">
+          <Icon.Refresh/>
+        </button>
+      </div>
+
+      {/* SKU Filter Only */}
+      <div className="filter-section">
+        <div className="filter-head">
+          <span className="filter-label">Filters</span>
+          <button className={`clear-btn${hasFilter?"":" hidden"}`} onClick={clearFilters}>
+            <Icon.X/> Filter Hatao
+          </button>
+        </div>
+
+        <div className="filter-field-label">SKU Code</div>
+        <div className="sku-wrap" ref={skuRef}>
+          <input
+            type="text"
+            value={skuSearch}
+            placeholder="SKU dhundo…"
+            onChange={e=>{setSkuSearch(e.target.value);setSkuOpen(true);}}
+            onFocus={()=>setSkuOpen(true)}
+          />
+          {skuOpen && (
+            <div className="sku-dropdown">
+              {skuOptions.length > 0
+                ? skuOptions.map(v => (
+                    <div
+                      key={v}
+                      className="sku-option"
+                      onMouseDown={e=>{ e.preventDefault(); selectSku(v); }}
+                      onTouchStart={e=>{ touchStartY = e.touches[0].clientY; }}
+                      onTouchEnd={e=>{
+                        const moved = Math.abs(e.changedTouches[0].clientY - touchStartY);
+                        if(moved < 8){
+                          e.preventDefault();
+                          selectSku(v);
+                        }
+                      }}
+                    >
+                      {highlight(v, skuSearch)}
+                    </div>
+                  ))
+                : <div style={{padding:"12px 13px",fontSize:12,color:"#aaa"}}>Koi SKU nahi mila</div>
+              }
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="table-section">
+        <div className="table-outer-label">
+          <span className="table-outer-label-text">Data</span>
+          <span className="table-row-count">{filtered.length} rows</span>
+        </div>
+
+        <div className="table-container">
+
+          {/* Top scroll bar */}
+          <div className="top-scroll-bar" ref={topScrollRef}>
+            <div className="top-scroll-inner"></div>
+          </div>
+
+          <div className="table-wrap" ref={tableWrapRef}>
+            {filtered.length === 0 ? (
+              <div className="empty-state">
+                <Icon.Empty/>
+                <div>Koi data nahi mila</div>
+                <div style={{fontSize:11,marginTop:4}}>Filter change karke dekho</div>
+              </div>
+            ) : (
+              <table className="data-table" ref={tableElRef}>
+                <thead>
+                  <tr>
+                    <th className="col-sku">{labels.A}</th>
+                    <th className="col-c">{labels.C}</th>
+                    <th className="col-stock">{labels.G}</th>
+                    <th className="col-link">{labels.H}</th>
+                    <th className="col-stock">{labels.I}</th>
+                    <th className="col-link">{labels.J}</th>
+                    <th className="col-stock">{labels.L}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((row,idx) => (
+                    <tr key={idx}>
+                      <td className="col-sku">{row[COLS.A]||"—"}</td>
+                      <td className="col-c">{row[COLS.C]||"—"}</td>
+                      <td className="col-stock"><StockBadge val={row[COLS.G]} color="blue"/></td>
+                      <td className="col-link"><LinkBtn url={row[COLS.H]}/></td>
+                      <td className="col-stock"><StockBadge val={row[COLS.I]} color="green"/></td>
+                      <td className="col-link"><LinkBtn url={row[COLS.J]}/></td>
+                      <td className="col-stock"><StockBadge val={row[COLS.L]} color="orange"/></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
+Developer jaipal
